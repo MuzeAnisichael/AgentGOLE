@@ -71,6 +71,7 @@ class ModelCalls:
         self._known[key] = self._known[key].model_copy(update={"json_schema": False})
         if client is self._ctx.model:
             self._ctx.constrained = False
+            self._ctx.constrained_tools = False
             self._ctx.downgrade("json_schema")
 
 

@@ -58,9 +58,13 @@ async def test_nearly_full_prompt_warns_once_per_run(caplog):
         return "pong"
 
     client = create_client(
-        "ollama/demo", config={}, context=100, transport=server(prompt_tokens=95)
+        "ollama/demo",
+        config={},
+        context=100,
+        constrained=True,
+        transport=server(prompt_tokens=95),
     )
-    # The scripted server never follows the tool protocol, so one run makes three calls.
+    # The scripted server never follows the JSON tool protocol, so one run makes three calls.
     agent = gole.Agent(client, tools=[ping], memory=None)
     with caplog.at_level(logging.WARNING):
         result = await agent.arun("hello")

@@ -87,3 +87,47 @@ async def test_direct_makes_one_call_without_tools():
     assert result.output == 42 and len(model.requests) == 1
     assert model.requests[0]["tools"] is None
     assert [step.action for step in result.steps] == ["model", "finish"]
+
+
+async def test_step_that_uses_up_its_share_is_closed_and_the_run_still_answers():
+    planner = FakeModel(['["a", "b"]', '{"done": true, "plan": []}', "answer"], name="planner")
+    again = [fake_tool_call("weather", {"city": "巴黎"}) for _ in range(4)]
+    executor = FakeModel([*again, "partial a", "b done"], name="executor")
+    agent = gole.Agent(
+        executor, tools=[weather], paradigm=PlanExecute(planner=planner), max_steps=20
+    )
+    result = await agent.arun("task")
+    assert result.text == "answer" and len(result.steps) <= 20
+    # Step a had 8 of the remaining actions: seven in its tool loop, the last to write it up.
+    assert "最多调用 3 次工具" in last_user(executor.requests[0])
+    closing = executor.requests[4]
+    assert closing["tools"] is None and "步数已经用完" in last_user(closing)
+    assert "巴黎 18°C" in last_user(closing)
+    assert "（步数用尽，结果可能不完整）partial a" in last_user(executor.requests[5])
+    assert "说明缺少哪些信息" in last_user(planner.requests[2])
+    errors = [e for e in result.trace.events if e.type == "error"]
+    assert len(errors) == 1 and errors[0].recoverable
+    assert "Plan step 1" in str(errors[0].exception)
+
+
+async def test_plan_is_sized_to_the_action_limit():
+    planner = FakeModel(['["a", "b", "c", "d", "e", "f"]', "answer"], name="planner")
+    executor = FakeModel(["ra", "rb", "rc"], name="executor")
+    agent = gole.Agent(executor, paradigm=PlanExecute(planner=planner, max_replans=0))
+    result = await agent.arun("task")
+    assert "最多 3 步" in last_user(planner.requests[0])
+    assert result.text == "answer" and len(executor.requests) == 3
+    assert "rc" in last_user(planner.requests[1]) and "不能调用工具" not in last_user(
+        executor.requests[0]
+    )
+
+
+async def test_steps_without_any_actions_left_are_skipped_and_named_in_the_answer():
+    planner = FakeModel(['["a"]', "answer"], name="planner")
+    executor = FakeModel([], name="executor")
+    agent = gole.Agent(executor, paradigm=PlanExecute(planner=planner), max_steps=3)
+    result = await agent.arun("task")
+    assert result.text == "answer" and not executor.requests
+    assert "因步数不足没有执行的步骤：\n1. a" in last_user(planner.requests[1])
+    errors = [e for e in result.trace.events if e.type == "error"]
+    assert len(errors) == 1 and errors[0].recoverable

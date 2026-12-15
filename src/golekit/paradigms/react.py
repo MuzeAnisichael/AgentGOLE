@@ -79,10 +79,10 @@ def _selection_schema(ctx: StepContext) -> dict[str, Any]:
 class React:
     """Drive tools through a prompt protocol with up to two corrective replies per action.
 
-    When the model accepts a JSON Schema response format, each reply is a constrained JSON
-    object that selects a tool or signals the answer, and the answer itself is written by
-    one more unconstrained call. Otherwise the Thought / Action / Final Answer text format
-    is used.
+    The Thought / Action / Final Answer text format is the default. When the model was
+    configured with ``constrained=True`` and accepts a JSON Schema response format, each
+    reply is instead a constrained JSON object that selects a tool or signals the answer,
+    and the answer itself is written by one more unconstrained call.
     """
 
     async def step(self, state: RunState, ctx: StepContext) -> Action:
@@ -93,7 +93,7 @@ class React:
         if state.scratch.pop("react_answering", False) and state.last_response is not None:
             return Finish(output=state.last_response.content or "")
         if not state.scratch.get("react_prompt"):
-            constrained = ctx.constrained and _ANSWER not in ctx.tools
+            constrained = ctx.constrained_tools and _ANSWER not in ctx.tools
             schema = [tool.spec.model_dump() for tool in ctx.tools.values()]
             template = _JSON_PROTOCOL if constrained else _PROTOCOL
             prefix = template.format(tools=json.dumps(schema, ensure_ascii=False))

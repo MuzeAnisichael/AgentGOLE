@@ -89,7 +89,8 @@ class CompatibleClient:
     async def probe(self) -> Capabilities:
         """Resolve provider features, asking Ollama for the installed model's metadata."""
         # Local servers and OpenAI accept a JSON Schema response format; an explicit
-        # setting wins over the provider default.
+        # setting wins over the provider default. Only an explicit True also moves
+        # prompt-mode tool selection to JSON replies.
         schema = (
             self._provider in {"ollama", "lmstudio", "vllm", "openai"}
             if self._constrained is None
@@ -99,6 +100,7 @@ class CompatibleClient:
             return Capabilities(
                 tools=self._provider in {"openai", "deepseek", "dashscope"},
                 json_schema=schema,
+                constrained_tools=self._constrained is True,
                 context=self._context,
             )
         url = self._base_url.removesuffix("/v1") + "/api/show"
@@ -114,10 +116,15 @@ class CompatibleClient:
                 tools="tools" in capabilities,
                 vision="vision" in capabilities,
                 json_schema=schema,
+                constrained_tools=self._constrained is True,
                 context=self._context or _num_ctx(data.get("parameters")),
             )
         except (httpx.HTTPError, ValueError, AttributeError):
-            return Capabilities(json_schema=schema, context=self._context)
+            return Capabilities(
+                json_schema=schema,
+                constrained_tools=self._constrained is True,
+                context=self._context,
+            )
 
     async def check_connection(self) -> None:
         """Check that the configured service can answer for this specific model."""

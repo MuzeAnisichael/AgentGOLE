@@ -1,4 +1,7 @@
-"""Draft an answer offline, let a critic review it and revise it once if needed."""
+"""Draft an answer, let a critic review it and revise it once if needed.
+
+Runs offline on Ollama by default; set GOLE_MODEL to use another model.
+"""
 
 from os import getenv
 

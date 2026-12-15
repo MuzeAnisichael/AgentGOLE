@@ -43,7 +43,7 @@ async def interpret(sample: dict[str, Any]) -> dict[str, Any]:
         tools={spec["name"]: Offered(spec) for spec in sample["tools"]},
         report_error=AsyncMock(),
         run_id="corpus",
-        constrained=sample["protocol"] == "constrained",
+        constrained_tools=sample["protocol"] == "constrained",
     )
     state = RunState(input="", messages=[])
     react = React()

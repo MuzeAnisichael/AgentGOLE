@@ -107,6 +107,10 @@ class StepContext(BaseModel):
     ``downgrade("json_schema")`` that it rejected a JSON Schema response format.
     ``capabilities`` resolves the features of ``model``; without it the engine probes the client.
     ``constrained`` is set by the engine: ``model`` accepts a JSON Schema response format.
+    ``constrained_tools`` is set only when the model was also configured with
+    ``constrained=True``: prompt-mode tool selection then uses JSON Schema replies.
+    ``max_steps`` is the run's action limit, also set by the engine; ``state.turn`` counts the
+    actions already taken, so a paradigm can pace itself. ``None`` means no known limit.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -119,6 +123,8 @@ class StepContext(BaseModel):
     approver: Approver | None = None
     capabilities: Callable[[], Awaitable[Capabilities]] | None = None
     constrained: bool = False
+    constrained_tools: bool = False
+    max_steps: int | None = None
 
 
 class Paradigm(Protocol):

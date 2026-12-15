@@ -1,4 +1,7 @@
-"""Plan a multi-step calculation offline, execute it with tools and summarize it."""
+"""Plan a multi-step calculation, execute it with local tools and summarize it.
+
+Runs offline on Ollama by default; set GOLE_MODEL to use another model.
+"""
 
 from os import getenv
 

@@ -2,6 +2,8 @@
 
 > 本文件导出自项目使用文档（草案 v0.2，2026-11-12）。它是 GoleKit 对外行为的**唯一事实来源**：公共 API、命名和默认值以本文为准。实现中如需偏离，必须在阶段报告的「偏差与决策」里写明。
 
+> **实现状态（截至 v0.3）**：本文描述的是 1.0 的目标形态，标了「v0.X 起」的内容到那个版本才提供。已经实现的有：§3、§4、复杂度阶梯 L0–L3、§6.1–6.5 里没有标注版本的部分、§8.1 的事件、§8.3 的自定义范式和工具、§9.1 的 `verbose`、`trace.show`、`to_json` 和 `GOLE_TRACE_DIR`、§9.2 的工具审批，以及 `gole init`、`doctor`、`chat`、`kb build`。还没有实现的有：`backend=`、`engine=`、`gole.mcp`、`tools.from_langchain`、`as_tool`、`gole.register`、`user=`（v0.4）；§7 和 §9.3（v0.5）；§8.2、§8.4、§8.6、§9.4，以及 `Delegate`、`AskHuman` 两个动作（v0.6）；模式 C（v0.7）；`to_html`、`gole trace`、观测平台导出、Docker 沙箱、`Webhook` 审批、提示词注入防护、`TokenBudget`（v0.8）。`anthropic` provider 也还没有实现。
+
 ## 1. 项目定位与目标
 
 GoleKit 是一个 Python Agent 内核库：配好一个模型，3 行代码就能跑起一个 Agent；之后用同一套接口，一路扩展到工具、记忆、知识库、工作流和多智能体。名字取自 LEGO 的字母重排，意思是像拼乐高一样拼装 Agent。
@@ -230,15 +232,26 @@ agent = gole.Agent()                # 使用 default_model
 agent = gole.Agent(model="smart")   # 使用别名
 ```
 
+除了 `GOLE_MODEL` 和各厂商的密钥，还有这些环境变量和配置键：
+
+| 环境变量 | gole.yaml 里的对应键 | 作用 |
+| --- | --- | --- |
+| `GOLE_CONFIG` | — | 指定 gole.yaml 的路径 |
+| `GOLE_EMBEDDING` | `models.embed` | 默认的嵌入模型 |
+| `GOLE_CONTEXT` | `providers.<provider>.context` | 服务端实际可用的上下文长度（§6.1） |
+| `GOLE_SEARCH_PROVIDER` | `tools.web_search.provider` | `web_search` 的搜索提供方（§6.2） |
+| `TAVILY_API_KEY` | — | 搜索提供方为 `tavily` 时需要 |
+| `GOLE_TRACE_DIR` | — | 自动导出运行轨迹的目录（§9.1） |
+
 ### 3.3 检查环境
 
 `gole doctor` 逐个连接已配置的模型，并探测它们的能力。它会对每个模型发起一次只生成 1 个 token 的真实请求，云端 API 会因此产生极少量费用（下为示意输出）：
 
 ```text
 $ gole doctor
-[ok]   ollama/qwen3:8b          可连接   原生工具调用: 支持
-[ok]   ollama/llama2:7b         可连接   原生工具调用: 不支持 → 将使用提示词模式
-[ok]   deepseek/deepseek-chat   可连接   原生工具调用: 支持
+[ok]   ollama/qwen3:8b          可连接   原生工具调用: 支持   约束解码: 支持   上下文: 8192
+[ok]   ollama/llama2:7b         可连接   原生工具调用: 不支持 → 将使用提示词模式   约束解码: 支持   上下文: 未知
+[ok]   deepseek/deepseek-chat   可连接   原生工具调用: 支持   约束解码: 不支持   上下文: 未知
 [fail] openai/gpt-4o-mini       缺少 OPENAI_API_KEY
 ```
 
@@ -423,7 +436,7 @@ embed = gole.Embedding("ollama/bge-m3")   # 嵌入模型，供记忆与知识库
 ```
 
 - **工具调用降级**：`tool_mode="auto"`（默认）先探测模型能力，支持原生函数调用就用原生，否则用提示词约定格式并解析；也可以强制指定 `"native"` 或 `"prompt"`。`gole.Model` 和 `gole.Agent` 都接受 `tool_mode`，Agent 上的设置优先；没有注册任何工具时，不使用提示词协议，直接对话。
-- **降级分阶段建设**：v0.1 提供通用 ReAct 模板、损坏 JSON 修复和带报错信息的重试；v0.3 起接入推理后端的约束解码（Ollama 结构化输出、vLLM guided decoding、llama.cpp GBNF），并发布小模型工具调用成功率基准。后端支持按 JSON Schema 约束输出时自动启用，`gole.Model(..., constrained=True / False)` 可以强制开关。
+- **降级分阶段建设**：v0.1 提供通用 ReAct 模板、损坏 JSON 修复和带报错信息的重试；v0.3 起接入推理后端的约束解码（Ollama 结构化输出、vLLM guided decoding、llama.cpp GBNF），并发布小模型工具调用成功率基准。后端支持按 JSON Schema 约束输出时，结构化输出和范式内部的规划、评审调用自动启用它；提示词模式下的工具选择默认仍用文本 ReAct，`gole.Model(..., constrained=True)` 才改用受约束的协议，`constrained=False` 全部关闭。工具调用基准的结果见 `benchmarks/tool_calling/RESULTS.md`：模型确实支持原生调用时原生模式最好；推理模型（如 deepseek-r1）即使被推理服务标为支持工具，也建议用 `tool_mode="prompt"`。
 - **上下文长度**：本地推理服务实际可用的上下文往往比模型标称的小，超出的部分会被静默截断。`gole.Model(..., context=8192)`、环境变量 `GOLE_CONTEXT` 或 gole.yaml 的 `providers.<provider>.context` 可以把实际值告诉 GoleKit；提示词用量达到 90% 时会记一条 warning，`model_end` 事件带 `context_used`，`gole doctor` 也会显示这个值。自动压缩在 v0.8 提供。
 - **多模型分工**：记忆摘要、规划、评审等环节可以各自指定模型，例如用小模型做摘要：`gole.Agent(model=smart, memory=gole.memory.Summary(model=fast))`。
 
@@ -453,15 +466,16 @@ def delete_file(path: str) -> str:
 | `datetime` | 当前时间与日期计算 |  |
 | `web_search` | 网页搜索 | 搜索提供方可配置：`duckduckgo`（默认，无需密钥）、`tavily` |
 | `web_fetch` | 抓取网页正文 |  |
-| `python` | 执行 Python 代码 | 子进程运行，带超时且禁网；默认需要人工确认；Docker 沙箱 v0.8 起 |
+| `python` | 执行 Python 代码 | 子进程运行，带超时，不能对外联网（只拦对外连接，本机回环可用），环境变量里的密钥不传入；默认需要人工确认；Docker 沙箱 v0.8 起 |
 | `files` | 读写指定目录下的文件 | 用 `gole.tools.files(root=...)` 指定目录；默认只读，`write=True` 时可写 |
-| `shell` | 执行命令行 | 默认需要人工确认 |
+| `shell` | 执行命令行 | 默认需要人工确认；名字以 `_API_KEY`、`_TOKEN`、`_SECRET` 结尾的环境变量不传给子进程（v0.4 起） |
 
-接入 MCP 服务、其他框架的工具，或把另一个 Agent 当作工具：
+接入 MCP 服务、其他框架的工具，或把另一个 Agent 当作工具（MCP 和 `from_langchain` 自 v0.4 起；MCP 服务的连接在第一次用到时建立，一直保持到 `close()` 或进程退出）：
 
 ```python
 fs = gole.mcp("npx -y @modelcontextprotocol/server-filesystem ./data")   # stdio
 remote = gole.mcp(url="https://example.com/mcp")                         # Streamable HTTP
+risky = gole.mcp("...", confirm=True)                                    # 这个服务的全部工具都需要审批
 
 agent = gole.Agent(tools=[
     fs.select("read_file", "list_directory"),     # 只开放部分工具
@@ -495,6 +509,14 @@ agent = gole.Agent(
 )
 ```
 
+`max_steps` 是整次运行的动作上限：一次模型调用、一次工具调用、最后的结束各算一个动作，所有范式都一样。`plan` 在这个上限之内自己分配：
+
+- 计划的步数按上限折算，默认的 `max_steps=20` 对应最多 3 步，上限 8 步。联网调研这类每步要多次调用工具的任务，把 `max_steps` 调到 40 以上。
+- 汇总所需的两个动作始终留着，其余平均分给还没执行的计划步骤，前面没用完的留给后面。
+- 某一步用完自己的份额时，不再调用工具，根据已经拿到的结果写出这一步的结论；剩下的动作连一步都不够时，跳过后面的步骤。两种情况都会发一个可恢复的 `error` 事件，最终回答里会说明缺了哪些信息。
+
+所以 `plan` 的运行以回答结束，不会因为步数用尽而抛 `MaxStepsError`；其他范式步数用尽时照常抛出。
+
 ### 6.4 Memory 记忆
 
 记忆分三层：工作记忆（当前上下文）、会话记忆（同一会话的历史）、长期记忆（跨进程持久的事实与偏好，按 `session` 隔离）。四个预设覆盖常见需求：
@@ -509,7 +531,7 @@ agent = gole.Agent(
 ```python
 mem = gole.memory.Layered(
     short=gole.memory.Summary(max_tokens=2000, model="fast"),
-    long=gole.memory.LongTerm(backend="mem0"),   # 或 "builtin"（SQLite）| "letta"
+    long=gole.memory.LongTerm(backend="mem0"),   # 或 "builtin"（SQLite）| "letta"；mem0 自己的配置用 config= 传入
 )
 agent = gole.Agent(memory=mem)
 
@@ -531,9 +553,9 @@ agent.memory.clear(session="u42")
 kb = gole.Knowledge(
     sources=["./papers", "./notes/*.md", "https://example.com/faq"],
     embedding="ollama/bge-m3",
-    store="./.gole/kb",            # 本地持久化，再次运行时增量更新
+    store="./.gole/kb",            # 本地持久化，再次运行时增量更新；v0.4 起也可以写 "chroma://./.gole/chroma"、"qdrant+http://host:6333"
     chunk_size=512, chunk_overlap=64,   # 按字符计
-    retriever="hybrid",            # "vector" | "keyword" | "hybrid"
+    retriever="hybrid",            # "vector" | "keyword" | "hybrid"；外部存储和 llamaindex 后端只支持 "vector"
     rerank=None,                   # 例如 "bge-reranker"（v0.4 起）
     backend="builtin",             # 或 "llamaindex" | "langchain"（v0.4 起）
 )
@@ -554,6 +576,8 @@ result.citations   # [Citation(source="papers/xx.pdf", page=3, text="..."), ...]
 | `"auto"`（默认） | 模型支持工具调用时用 `tool`，否则用 `context` | — |
 | `"tool"` | 检索作为工具，由 Agent 决定何时检索、检索什么 | 问题多样、模型较强 |
 | `"context"` | 每轮先检索，结果注入上下文 | 小模型、纯问答 |
+
+来源的刷新（v0.4 起）：本地文件有变化时，下一次检索前自动增量更新；URL 来源只在 `gole kb build`、`kb.add()` 这类显式构建时重新请求，所以索引建好之后断网也能检索。显式给出的本地路径不存在时会报错；已经建过索引的文件后来被删掉，只记一条 warning 并移除对应的内容。
 
 多个知识库可以同时挂载：`knowledge=[kb_papers, kb_code]`，每个库会变成一个带名称和描述的独立检索工具。
 
@@ -709,7 +733,18 @@ gole.register("memory", "redis", RedisMemory)
 agent = gole.Agent(memory="redis")       # 注册后就能用字符串引用
 ```
 
-第三方包通过 Python entry points（`golekit.plugins`）自动注册，例如 `pip install golekit-redis` 后直接写 `memory="redis"`。
+第三方包通过 Python entry points（`golekit.plugins`）自动注册，例如 `pip install golekit-redis` 后直接写 `memory="redis"`。（`gole.register` 和插件发现在 v0.4、v0.6 提供。）
+
+协议之外还有几个可选的钩子，不实现也能正常工作：
+
+| 组件 | 可选成员 | 作用 |
+| --- | --- | --- |
+| `Tool` | `confirm: bool` 属性 | 为真时，执行前需要审批（§9.2） |
+| `Tool` | `check_arguments(arguments)` | 执行前校验参数，不合法就抛异常；不合法的调用不会触发审批 |
+| `Paradigm` | `bind(model)` | Agent 构造时调用一次，传入 Agent 的模型 |
+| `Paradigm` | `primary_model` 属性 | 指定本次运行的主模型，例如 `PlanExecute` 的 `executor`；工具调用方式按它的能力决定 |
+
+`step(state, ctx)` 里的 `ctx` 提供：`model`、`tools`、`tool_mode`（已解析为 `native` 或 `prompt`）、`constrained`（主模型是否接受 JSON Schema 输出格式）、`constrained_tools`（模型配置了 `constrained=True`，prompt 模式的工具选择改用受约束的协议）、`max_steps`（动作上限，`state.turn` 是已经用掉的动作数）、`approver` 和 `report_error(exc)`（发一个可恢复的 `error` 事件）。范式在 `step` 里设置 `state.scratch["thought"]`，可以给刚解析完的那一步的 `step` 事件加上说明。这些字段在 v0.6 协议定稿前可能调整。
 
 自定义范式通过返回 `Action` 告诉运行时下一步做什么（`CallModel`、`CallTool`、`Delegate`、`AskHuman`、`Finish`）。范式自己不直接调用模型：每一次模型调用都以 `CallModel` 交给运行时，这样事件、用量统计和步数上限才完整。`CallModel` 可以用 `model=` 指定另一个模型，用 `visible=False` 表示这次的文本是中间产物、不作为 token 发给用户，用 `response_schema=` 要求回复满足某个 JSON Schema；回复在下一次 `step` 的 `state.last_response` 里。
 

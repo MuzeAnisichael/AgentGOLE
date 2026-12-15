@@ -164,6 +164,7 @@ golekit/
 
 目标：`backend=` 一个参数切换实现，行为一致由协议测试保证。
 
+- [ ] v0.3 审核遗留修复 R1–R4、R10–R12（见 `reports/v0.3-review.md`）
 - [ ] 模式 C 映射的抛弃式验证（D-010）：在定稿协议测试之前，用一到两天把一个带工具的 Agent 和一个两步流程手工映射到 LangGraph，逐项检查 D-301 的 token 语义、D-304 的默认拒绝、结构化输出纠正、prompt 降级能否对应。产出是一页结论，写明哪些能映射、哪些要列进能力矩阵的「不支持」；代码不合入
 - [ ] 内核整形（D-011）：把运行循环改成可序列化、可逐步推进的 `Run`，模型调用和工具调用都经过同一条拦截链；对外行为不变，由现有单元测试守住。v0.5 的检查点、v0.6 的中间件与手动驱动、v0.7 的引擎都建立在它之上
 - [ ] `user=`（D-012）：`run` 等四个入口增加可选的 `user=`，默认等于 `session`；长期记忆按 `user` 归属，会话记忆仍按 `session`
@@ -173,6 +174,8 @@ golekit/
 - [ ] `backends/`：Chroma、Qdrant 作为知识库存储
 - [ ] `tools/mcp`：stdio 与 Streamable HTTP，`select()` 过滤；`tools.from_langchain`
 - [ ] `.native` 逃生舱
+
+本版分地基和后端两个阶段，中间设一道门槛（D-401），细节见 `docs/tasks/v0.4.md`。
 
 **验收**：Cookbook 11.5 跑通；各后端在同一套协议测试下全部通过。
 
@@ -260,7 +263,7 @@ golekit/
 | 单元测试 | `tests/unit` | 每次提交 | 仅 `FakeModel`，不联网 |
 | 协议测试 | `tests/conformance` | 每次提交（内置实现）；合入 main 时跑全部后端 | 对应 extras |
 | 跨模式测试 | `tests/crossmode` | 合入 main 时（v0.7 起） | LangGraph 等引擎 |
-| 真实模型测试 | `tests/live` | 版本验收时或手动 | Ollama、云端 API 密钥 |
+| 真实模型测试 | `tests/live` | 版本验收时或手动 | 云端 API 密钥（优先，D-015）；依赖本地推理服务的项目用 Ollama |
 | 基准 | `benchmarks/` | 每个版本发布前（v0.3 起） | 本地模型 |
 
 质量门槛：
