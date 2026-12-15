@@ -13,6 +13,7 @@
 - `gole doctor` reports constrained decoding support and the context length of each chat model.
 - Added the tool-calling benchmark in `benchmarks/tool_calling/` (20 cases, native, prompt and constrained modes) and a corpus of recorded model replies in `tests/corpus/` that the parsers are replayed against.
 - Added the `l3_plan.py` and `l3_reflect.py` examples.
+- `StepContext.max_steps` tells a paradigm the run's action limit, so it can pace itself against `state.turn`.
 - Added `result.trace.to_json(path=None)`. A failed run's exception carries the recorded events as `exc.trace`. When `GOLE_TRACE_DIR` is set, every run writes `<run_id>.json` there. Traces contain the full conversation and tool arguments.
 - Added summary, SQLite long-term and layered memory, with per-session management and memory tools.
 - Added batched embedding clients and incremental local knowledge indexes with keyword, vector and hybrid retrieval.
@@ -23,6 +24,7 @@
 
 ### Changed
 
+- `plan` shares the Agent's `max_steps` between the plan's steps and sizes the plan to it (three steps at the default of 20, at most eight). A step that uses up its share is closed with what its tools returned, steps that no longer fit are skipped and named in the answer, and each case is reported as a recoverable `error` event; the run ends with an answer instead of `MaxStepsError`.
 - Retrieved passages shown to the model and `Citation.source` use paths relative to the working directory, or the file name alone for files outside it. URLs are unchanged.
 - **BREAKING** Renamed the distribution and import package from `agentgole` to `golekit`. Use `import golekit as gole`. The `gole` command, `gole.yaml` and `GOLE_*` variables are unchanged.
 - **BREAKING** Renamed the project to GoleKit and the base exception `AgentGoleError` to `GoleError`.

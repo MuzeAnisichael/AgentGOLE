@@ -239,6 +239,7 @@ async def execute(
                     state.scratch["structured_output"] = True
                 if resolve_mode is not None:
                     ctx.tool_mode = await resolve_mode()
+                ctx.max_steps = max_steps
                 calls = ModelCalls(ctx)
                 ctx.constrained = (await calls.capabilities(ctx.model)).json_schema
                 await prepare_knowledge(state, ctx, events, retrievers, knowledge_mode)
