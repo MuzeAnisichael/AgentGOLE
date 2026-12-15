@@ -78,8 +78,10 @@ class _Binding:
 class Model:
     """Configure an OpenAI-compatible provider or a model alias.
 
-    ``constrained`` controls JSON Schema constrained decoding: ``None`` follows the
-    provider default, ``True`` or ``False`` forces it on or off. ``context`` is the context
+    ``constrained`` controls JSON Schema constrained decoding. ``None`` follows the
+    provider default for structured answers and paradigm-internal calls, and keeps the
+    text format for prompt-mode tool selection. ``True`` forces it on and also selects
+    tools through JSON Schema replies; ``False`` turns all of it off. ``context`` is the context
     length in tokens that the server really applies to this model; GoleKit only uses it to
     warn before a prompt is truncated and never changes the server's setting.
     """

@@ -68,12 +68,17 @@ class Usage(BaseModel):
 
 
 class Capabilities(BaseModel):
-    """Features and context size reported by a provider."""
+    """Features and context size reported by a provider.
+
+    ``constrained_tools`` is a request, not a feature: the model was configured to pick
+    tools in prompt mode through JSON Schema replies instead of the text format.
+    """
 
     tools: bool = False
     json_mode: bool = False
     vision: bool = False
     json_schema: bool = False
+    constrained_tools: bool = False
     context: int | None = None
 
 

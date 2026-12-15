@@ -241,7 +241,9 @@ async def execute(
                     ctx.tool_mode = await resolve_mode()
                 ctx.max_steps = max_steps
                 calls = ModelCalls(ctx)
-                ctx.constrained = (await calls.capabilities(ctx.model)).json_schema
+                caps = await calls.capabilities(ctx.model)
+                ctx.constrained = caps.json_schema
+                ctx.constrained_tools = caps.json_schema and caps.constrained_tools
                 await prepare_knowledge(state, ctx, events, retrievers, knowledge_mode)
                 text, usage, validated = await _actions(
                     state,

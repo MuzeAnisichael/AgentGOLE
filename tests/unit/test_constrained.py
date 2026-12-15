@@ -73,6 +73,24 @@ async def test_rejected_response_format_is_resent_and_remembered():
     assert not [e for e in second.trace.events if e.type == "error"]
 
 
+async def test_prompt_mode_keeps_the_text_protocol_unless_constrained_is_explicit():
+    server = Server(
+        [
+            'Thought: need it\nAction:\n```json\n{"tool": "weather", "arguments": {"city": "Paris"}}\n```',
+            "Thought: done\nFinal Answer: Paris is 18°C.",
+            "18",
+        ]
+    )
+    agent = gole.Agent(server.client(), tools=[weather], memory=None)
+    result = await agent.arun("Weather in Paris?")
+    assert result.text == "Paris is 18°C."
+    assert all("response_format" not in body for body in server.bodies)
+    assert "To request a tool, reply in this format" in server.bodies[0]["messages"][0]["content"]
+    # A structured answer without tools is still constrained on the same client.
+    assert (await gole.Agent(server.client(), memory=None).arun("n", output=int)).output == 18
+    assert "response_format" in server.bodies[-1]
+
+
 async def test_constrained_prompt_protocol_selects_a_tool_then_answers():
     server = Server(
         [
@@ -81,7 +99,8 @@ async def test_constrained_prompt_protocol_selects_a_tool_then_answers():
             "Paris is 18°C.",
         ]
     )
-    agent = gole.Agent(server.client(), instructions="Be brief.", tools=[weather])
+    client = server.client(constrained=True)
+    agent = gole.Agent(client, instructions="Be brief.", tools=[weather])
     result = await agent.arun("Weather in Paris?")
     assert result.text == "Paris is 18°C."
     select, again, answer = server.bodies
@@ -106,7 +125,7 @@ async def test_constrained_prompt_protocol_selects_a_tool_then_answers():
 async def test_constrained_protocol_retries_bad_replies_and_streams_only_the_answer():
     class Constrained(FakeModel):
         async def probe(self):
-            return Capabilities(json_schema=True)
+            return Capabilities(json_schema=True, constrained_tools=True)
 
     model = Constrained(
         [
