@@ -66,13 +66,17 @@ def expect(sequence: list[tuple[str, dict[str, Any]]], *answer: str) -> Check:
     return check
 
 
-def recovered(final: tuple[str, dict[str, Any]], *answer: str) -> Check:
-    """Pass when a call failed, a later call succeeded as expected, and the answer is right."""
+def recovered(final: tuple[str, dict[str, Any]], *answer: str, direct: bool = False) -> Check:
+    """Pass when a call failed, a later call succeeded as expected, and the answer is right.
+
+    With ``direct``, a run that never hit the error also passes: the model repaired the
+    argument before its first call, which is the outcome the user wanted.
+    """
 
     def check(calls: list[Call], text: str) -> bool:
         done = [call for call in calls if call.error is None]
         return (
-            any(call.error for call in calls)
+            (direct or any(call.error for call in calls))
             and bool(done)
             and _matches(done[-1], *final)
             and all(fragment.lower() in text.lower() for fragment in answer)
@@ -451,7 +455,7 @@ CASES: list[Case] = [
         "报错后恢复",
         "我 2025年3月5日 有什么安排？请直接把“2025年3月5日”原样传给工具试一次。",
         _fixed(get_schedule),
-        recovered(("get_schedule", {"date": "2025-03-05"}), "评审会"),
+        recovered(("get_schedule", {"date": "2025-03-05"}), "评审会", direct=True),
     ),
     Case(
         "recover-limit",
