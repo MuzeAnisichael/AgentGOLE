@@ -436,7 +436,7 @@ embed = gole.Embedding("ollama/bge-m3")   # 嵌入模型，供记忆与知识库
 ```
 
 - **工具调用降级**：`tool_mode="auto"`（默认）先探测模型能力，支持原生函数调用就用原生，否则用提示词约定格式并解析；也可以强制指定 `"native"` 或 `"prompt"`。`gole.Model` 和 `gole.Agent` 都接受 `tool_mode`，Agent 上的设置优先；没有注册任何工具时，不使用提示词协议，直接对话。
-- **降级分阶段建设**：v0.1 提供通用 ReAct 模板、损坏 JSON 修复和带报错信息的重试；v0.3 起接入推理后端的约束解码（Ollama 结构化输出、vLLM guided decoding、llama.cpp GBNF），并发布小模型工具调用成功率基准。后端支持按 JSON Schema 约束输出时自动启用，`gole.Model(..., constrained=True / False)` 可以强制开关。
+- **降级分阶段建设**：v0.1 提供通用 ReAct 模板、损坏 JSON 修复和带报错信息的重试；v0.3 起接入推理后端的约束解码（Ollama 结构化输出、vLLM guided decoding、llama.cpp GBNF），并发布小模型工具调用成功率基准。后端支持按 JSON Schema 约束输出时，结构化输出和范式内部的规划、评审调用自动启用它；提示词模式下的工具选择默认仍用文本 ReAct，`gole.Model(..., constrained=True)` 才改用受约束的协议，`constrained=False` 全部关闭。工具调用基准的结果见 `benchmarks/tool_calling/RESULTS.md`：模型确实支持原生调用时原生模式最好；推理模型（如 deepseek-r1）即使被推理服务标为支持工具，也建议用 `tool_mode="prompt"`。
 - **上下文长度**：本地推理服务实际可用的上下文往往比模型标称的小，超出的部分会被静默截断。`gole.Model(..., context=8192)`、环境变量 `GOLE_CONTEXT` 或 gole.yaml 的 `providers.<provider>.context` 可以把实际值告诉 GoleKit；提示词用量达到 90% 时会记一条 warning，`model_end` 事件带 `context_used`，`gole doctor` 也会显示这个值。自动压缩在 v0.8 提供。
 - **多模型分工**：记忆摘要、规划、评审等环节可以各自指定模型，例如用小模型做摘要：`gole.Agent(model=smart, memory=gole.memory.Summary(model=fast))`。
 

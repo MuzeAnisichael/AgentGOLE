@@ -81,6 +81,7 @@
 | D-317 | 接受 v0.3 在协议层的扩展：工具对象可选的 `confirm` 属性和 `check_arguments(arguments)` 方法；`StepContext` 的 `approver`、`capabilities`、`constrained`、`max_steps` 和带参数的 `downgrade(feature)`；范式通过 `state.scratch["thought"]` 给 `step` 事件加说明。这些都写进 SPEC §8.3，v0.6 协议定稿时再评估哪些保留 | 都是可选的扩展，不实现它们的自定义组件照常工作 | v0.3 报告 §3、§4 |
 | D-318 | `shell` 工具默认不把名字以 `_API_KEY`、`_TOKEN`、`_SECRET` 结尾的环境变量传给子进程。v0.4 实现 | 命令输出会进入模型上下文和导出的轨迹文件；与 D-305 对 `python` 工具的做法一致 | v0.3 审核 R3 |
 | D-319 | `python` 工具的禁网改为只拦对外连接：拒绝连接非回环地址和解析非本机主机名，本机 socket 对、Unix 域 socket 和回环地址放行。v0.4 实现 | 把 `socket.socket` 整个换掉会让 `asyncio.run()` 这类只用本机 socket 的代码无法运行；这个工具本来就不是安全边界（D-305） | v0.3 审核 R1 |
+| D-320 | prompt 模式的工具循环默认用文本 ReAct。受约束的工具协议只在 `gole.Model(..., constrained=True)` 明确要求时使用；`output=` 和范式内部的结构化调用仍然按能力自动使用约束解码。修正 D-307 里「自动启用」对工具选择的适用 | 工具调用基准里，受约束协议在三个本地模型上与文本 ReAct 持平，在推理模型 deepseek-r1:8b 上从 18/20 掉到 4/20：模型直接选最终回答并编造答案 | v0.3 审核 RW6 |
 
 ## v0.4 任务书（下发：2026-12-15）
 
