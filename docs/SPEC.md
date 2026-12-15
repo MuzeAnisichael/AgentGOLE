@@ -744,7 +744,7 @@ agent = gole.Agent(memory="redis")       # 注册后就能用字符串引用
 | `Paradigm` | `bind(model)` | Agent 构造时调用一次，传入 Agent 的模型 |
 | `Paradigm` | `primary_model` 属性 | 指定本次运行的主模型，例如 `PlanExecute` 的 `executor`；工具调用方式按它的能力决定 |
 
-`step(state, ctx)` 里的 `ctx` 提供：`model`、`tools`、`tool_mode`（已解析为 `native` 或 `prompt`）、`constrained`（主模型是否接受 JSON Schema 输出格式）、`max_steps`（动作上限，`state.turn` 是已经用掉的动作数）、`approver` 和 `report_error(exc)`（发一个可恢复的 `error` 事件）。范式在 `step` 里设置 `state.scratch["thought"]`，可以给刚解析完的那一步的 `step` 事件加上说明。这些字段在 v0.6 协议定稿前可能调整。
+`step(state, ctx)` 里的 `ctx` 提供：`model`、`tools`、`tool_mode`（已解析为 `native` 或 `prompt`）、`constrained`（主模型是否接受 JSON Schema 输出格式）、`constrained_tools`（模型配置了 `constrained=True`，prompt 模式的工具选择改用受约束的协议）、`max_steps`（动作上限，`state.turn` 是已经用掉的动作数）、`approver` 和 `report_error(exc)`（发一个可恢复的 `error` 事件）。范式在 `step` 里设置 `state.scratch["thought"]`，可以给刚解析完的那一步的 `step` 事件加上说明。这些字段在 v0.6 协议定稿前可能调整。
 
 自定义范式通过返回 `Action` 告诉运行时下一步做什么（`CallModel`、`CallTool`、`Delegate`、`AskHuman`、`Finish`）。范式自己不直接调用模型：每一次模型调用都以 `CallModel` 交给运行时，这样事件、用量统计和步数上限才完整。`CallModel` 可以用 `model=` 指定另一个模型，用 `visible=False` 表示这次的文本是中间产物、不作为 token 发给用户，用 `response_schema=` 要求回复满足某个 JSON Schema；回复在下一次 `step` 的 `state.last_response` 里。
 
