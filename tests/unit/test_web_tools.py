@@ -76,6 +76,12 @@ async def test_fetch_extracts_page_text_and_rejects_other_content():
             return httpx.Response(200, headers={"Content-Type": "image/png"}, content=b"\x89PNG")
         if request.url.path == "/plain":
             return httpx.Response(200, headers={"Content-Type": "text/plain"}, text="<b>raw</b>")
+        if request.url.path == "/script":
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "text/html"},
+                text="<body><script>app()</script></body>",
+            )
         markup = "<html><head><title>t</title></head><body><h1>News</h1><script>x()</script><p>Body text</p></body></html>"
         return httpx.Response(
             200, headers={"Content-Type": "text/html; charset=utf-8"}, text=markup
@@ -83,6 +89,9 @@ async def test_fetch_extracts_page_text_and_rejects_other_content():
 
     fetch = web._fetch_tool(False, httpx.MockTransport(serve))
     assert await fetch.call(url="https://93.184.216.34/page") == "News\nBody text"
+    # A page without readable text is an error, so the model does not fetch it again.
+    with pytest.raises(Exception, match="no readable text"):
+        await fetch.call(url="https://93.184.216.34/script")
     assert await fetch.call(url="https://93.184.216.34/plain") == "<b>raw</b>"
     with pytest.raises(Exception, match="image/png"):
         await fetch.call(url="https://93.184.216.34/image")

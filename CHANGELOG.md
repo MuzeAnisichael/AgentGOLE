@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- `web_fetch` reports a page without readable text as a tool error instead of returning an empty result.
 - Word documents load table text in document order, one line per row with tab-separated cells.
 - Directory and glob sources skip files and directories whose names start with a dot, unless the path is passed explicitly.
 - A knowledge source path that does not exist raises `ConfigError` instead of building an empty index. A glob without matches logs a warning.

@@ -203,6 +203,12 @@ def _fetch_tool(allow_private: bool, transport: httpx.AsyncBaseTransport | None)
                         )
                         if kind in ("text/html", "application/xhtml+xml"):
                             text = visible_text(text)
+                        if not text.strip():
+                            # An empty observation reads as a glitch and invites the same call again.
+                            raise ToolError(
+                                "The page has no readable text; it may be rendered by "
+                                "JavaScript. Use another source."
+                            )
                         return text
                 raise ToolError(f"Stopped after {_MAX_REDIRECTS} redirects.")
         except (httpx.HTTPError, httpx.InvalidURL, LookupError) as exc:
